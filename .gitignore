@@ -1,0 +1,41 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# ---- Virtual environments ----
+venv/
+.venv/
+env/
+ENV/
+
+# ---- Secrets / environment ----
+.env
+.env.*
+*.env
+secrets.json
+*.pem
+*.key
+
+# ---- Fetched / generated data ----
+# Exchange data (NSE/BSE) is fetched at runtime and carries redistribution
+# restrictions, so it is NOT committed. Re-create it with `python fetch_all.py`.
+data/
+*.log
+
+# ---- OS / editor cruft ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.idea/
+.vscode/

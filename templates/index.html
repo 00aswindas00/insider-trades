@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} - Indian Insider Tracker</title>
+<style>
+  :root { --buy:#e6ffe6; --buy2:#ccffcc; --sell:#ffecec; --bar:#222244; --accent:#ff6600; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; font-size:13px; color:#111; background:#fff; }
+  .menu { background:var(--bar); color:#fff; padding:0 10px; display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
+  .menu a { color:#fff; text-decoration:none; padding:9px 10px; display:inline-block; font-size:13px; }
+  .menu a:hover { background:var(--accent); }
+  .menu .brand { font-weight:bold; font-size:15px; }
+  .wrap { padding:12px 14px; }
+  h1 { font-size:18px; margin:6px 0 2px; }
+  .sub { color:#666; font-size:12px; margin-bottom:10px; }
+  form.filters { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:10px 0; padding:10px; background:#f5f7fb; border:1px solid #dde3ee; border-radius:4px; }
+  form.filters input, form.filters select { padding:5px 6px; font-size:13px; border:1px solid #c6d0e0; border-radius:3px; }
+  form.filters button { padding:6px 12px; font-size:13px; background:var(--bar); color:#fff; border:0; border-radius:3px; cursor:pointer; }
+  form.filters button:hover { background:var(--accent); }
+  table { width:100%; border-collapse:collapse; }
+  th { background:#cce6ff; text-align:left; padding:6px 5px; font-size:12px; border:1px solid #fff; white-space:nowrap; }
+  td { padding:5px; border-bottom:1px solid #dce6ee; white-space:nowrap; }
+  td.num { text-align:right; }
+  tr.buy td { background:var(--buy); }
+  tr.sell td { background:var(--sell); }
+  tr.cluster td { background:var(--buy2); font-weight:600; }
+  .tag { font-size:10px; padding:1px 5px; border-radius:8px; background:#222244; color:#fff; }
+  .tag.cl { background:#0a8a0a; }
+  .empty { padding:40px; text-align:center; color:#888; }
+  a.sym { color:#12648a; font-weight:bold; text-decoration:none; }
+  .foot { color:#888; font-size:11px; margin-top:18px; }
+  .notices { margin:10px 0 4px; }
+  .notice { padding:8px 11px; border-radius:4px; margin-bottom:6px; font-size:13px; border:1px solid; }
+  .notice.error { background:#fff1f0; border-color:#ffa39e; color:#a8071a; }
+  .notice.empty { background:#fffbe6; border-color:#ffe58f; color:#874d00; }
+  .notice a { font-weight:bold; margin-left:6px; white-space:nowrap; }
+  .notice .when { color:#999; font-size:11px; margin-left:6px; }
+</style>
+</head>
+<body>
+  <div class="menu">
+    <a class="brand" href="/">IN-Insider</a>
+    <a href="/">Latest</a>
+    <a href="/latest-promoter-buys">Promoter Buys</a>
+    <a href="/latest-cluster-buys">Cluster Buys</a>
+    <a href="/top-buys-week">Top Buys (Week)</a>
+    <a href="/latest-sast">SAST</a>
+    <a href="/api/screener" title="JSON API">API</a>
+    <a href="/refresh" title="Pull fresh data from NSE + BSE">Refresh</a>
+  </div>
+
+  <div class="wrap">
+    {% if notices %}
+    <div class="notices">
+      {% for n in notices %}
+      <div class="notice {{ n.status }}">
+        <strong>{{ n.source }}</strong> {{ n.message }}
+        {% if n.url %}<a href="{{ n.url }}" target="_blank" rel="noopener">Open {{ n.source }} site &rarr;</a>{% endif %}
+        {% if n.checked_at %}<span class="when">checked {{ n.checked_at }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <h1>{{ title }}</h1>
+    <div class="sub">Showing {{ count }} of {{ total }} stored rows. Data: SEBI PIT disclosures via NSE/BSE. Informational only, not investment advice.</div>
+
+    <form class="filters" method="get" action="/">
+      <input type="text" name="symbol" placeholder="Symbol / ISIN">
+      <input type="text" name="insider" placeholder="Insider name">
+      <select name="direction">
+        <option value="">Any type</option>
+        <option value="Buy">Buy</option>
+        <option value="Sell">Sell</option>
+        <option value="Pledge">Pledge</option>
+        <option value="SAST">SAST (stake disclosure)</option>
+        <option value="Compliance">Compliance (trading window)</option>
+        <option value="Release">Pledge release</option>
+        <option value="Other">Other</option>
+      </select>
+      <select name="category">
+        <option value="">Any person</option>
+        <option value="Promoter">Promoter</option>
+        <option value="Director">Director</option>
+        <option value="KMP">KMP</option>
+        <option value="Designated">Designated Person</option>
+      </select>
+      <input type="number" name="val_min" placeholder="Min value (INR)" step="100000">
+      <select name="sort">
+        <option value="filing">Sort: Filing date</option>
+        <option value="trade">Sort: Trade date</option>
+        <option value="value">Sort: Value</option>
+        <option value="ticker">Sort: Symbol</option>
+      </select>
+      <label><input type="checkbox" name="cluster" value="true"> Cluster only</label>
+      <button type="submit">Search</button>
+    </form>
+
+    {% if rows %}
+    <table>
+      <thead>
+        <tr>
+          <th>Filing</th><th>Trade</th><th>Exch</th><th>Symbol</th><th>Company</th>
+          <th>Insider</th><th>Category</th><th>Type</th>
+          <th class="num">Qty</th><th class="num">Value</th>
+          <th class="num">% After</th><th class="num">&Delta;Own</th><th>Flags</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="{% if r.cluster %}cluster{% elif r.dir == 'Buy' %}buy{% elif r.dir == 'Sell' %}sell{% endif %}">
+          <td>{{ r.broadcast }}</td>
+          <td>{{ r.trade_date }}</td>
+          <td>{{ r.exchange }}</td>
+          <td>{% if r.url %}<a class="sym" href="{{ r.url }}" target="_blank" rel="noopener">{{ r.symbol }}</a>{% else %}<span class="sym">{{ r.symbol }}</span>{% endif %}</td>
+          <td>{{ r.company }}</td>
+          <td>{{ r.insider }}</td>
+          <td>{{ r.category }}</td>
+          <td>{{ r.txn_type }}</td>
+          <td class="num">{{ r.qty }}</td>
+          <td class="num">{{ r.value }}</td>
+          <td class="num">{{ r.pct_after }}</td>
+          <td class="num">{{ r.pct_change }}</td>
+          <td>
+            {% if r.cluster %}<span class="tag cl">cluster x{{ r.n_insiders }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+      No rows yet.<br><br>
+      Fetch live data from the exchanges:<br>
+      <code>python fetch_all.py --days 30</code><br>
+      (or open <a href="/refresh?days=30">/refresh?days=30</a>), then reload.<br><br>
+      BSE returns data directly. NSE may return 0 from non-Indian IPs
+      (it soft-blocks datacenter IPs) - run from an Indian IP or install <code>curl_cffi</code>.
+      {% if source_pages %}<br><br>Or check the official pages directly:<br>
+      {% for p in source_pages %}<a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.label }} &rarr;</a><br>{% endfor %}{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="foot">OpenInsider-style insider tracker for the Indian market. Live data from NSE &amp; BSE (SEBI PIT/SAST disclosures). Verify SEBI/NSE/BSE rules and terms before any real use.</div>
+  </div>
+</body>
+</html>
